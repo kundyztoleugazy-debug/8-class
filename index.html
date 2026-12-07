@@ -171,7 +171,7 @@
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-emerald-950 text-xs sm:text-sm">Журнал результатов</h4>
-                                    <p class="text-[11px] text-emerald-800 mt-0.5">Сохранение оценок для учителя (<span id="saved-count-badge">0</span>).</p>
+                                    <p class="text-[11px] text-emerald-800 mt-0.5">Локальная копия оценок (<span id="saved-count-badge">0</span>).</p>
                                 </div>
                             </div>
                             <button type="button" onclick="openJournalModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition cursor-pointer">
@@ -190,7 +190,7 @@
                         <ul class="text-xs sm:text-sm text-amber-800 space-y-1.5 pl-7 list-disc">
                             <li>Тест запускается в <strong>полноэкранном режиме</strong>.</li>
                             <li><strong>Запрещено</strong> переключать вкладки, сворачивать окно или открывать сторонние приложения.</li>
-                            <li>При <strong>3-м нарушении</strong> работа <strong>автоматически завершается и сдаётся</strong> с сохранением результата в журнал учителя (<span class="font-mono text-xs">kundyztoleugazy@gmail.com</span>).</li>
+                            <li>При <strong>3-м нарушении</strong> работа <strong>автоматически завершается и сдаётся</strong> с отправкой результата в таблицу учителя (<span class="font-mono text-xs">kundyztoleugazy@gmail.com</span>).</li>
                         </ul>
                     </div>
 
@@ -374,21 +374,15 @@
                                 </svg>
                                 <span id="copy-report-text">Скопировать отчёт</span>
                             </button>
-                            <button id="send-to-teacher-form-btn" onclick="sendResultToTeacherForm()" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-                                </svg>
-                                <span>Отправить учителю (если окно не открылось)</span>
-                            </button>
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div id="sync-status-banner" class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 text-emerald-950">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                            <span>Результат записан в журнал учителя: <strong class="font-mono select-all">kundyztoleugazy@gmail.com</strong></span>
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>Таблица учителя: <strong class="font-mono select-all">kundyztoleugazy@gmail.com</strong></span>
                         </div>
-                        <span class="font-semibold text-emerald-700">✓ Записано в ведомость</span>
+                        <span id="sync-status-text" class="font-semibold text-emerald-700">⏳ Отправка в таблицу учителя...</span>
                     </div>
 
                     <div id="objectives-breakdown" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -527,9 +521,9 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="text-xl">📊</span>
-                        <h3 class="font-bold text-base sm:text-lg">Личный журнал результатов учителя</h3>
+                        <h3 class="font-bold text-base sm:text-lg">Журнал результатов (локальная копия на устройстве)</h3>
                     </div>
-                    <p id="journal-storage-status" class="text-xs text-emerald-100 mt-0.5">Синхронизация журнала • Учитель: kundyztoleugazy@gmail.com</p>
+                    <p id="journal-storage-status" class="text-xs text-emerald-100 mt-0.5">Синхронизация с Google Таблицей активна • Учитель: kundyztoleugazy@gmail.com</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button onclick="exportJournalCSV()" class="px-3.5 py-2 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs">
@@ -558,7 +552,7 @@
             <div id="journal-table-wrapper" class="p-4 sm:p-6 overflow-auto flex-grow"></div>
 
             <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
-                <span>Почта учителя: <strong class="font-mono text-slate-700">kundyztoleugazy@gmail.com</strong> • Все завершённые попытки сохраняются автоматически.</span>
+                <span>Почта учителя: <strong class="font-mono text-slate-700">kundyztoleugazy@gmail.com</strong> • Результаты автоматически отправляются в Google Таблицу.</span>
                 <button onclick="closeJournalModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold cursor-pointer">Закрыть</button>
             </div>
         </div>
@@ -585,14 +579,13 @@
         </div>
     </div>
 
-    <!-- Results storage module: shared "db" capability with localStorage fallback + Google Forms export -->
+    <!-- Results storage module: Google Sheets Apps Script + localStorage fallback -->
     <script>
         const TEACHER_LABEL = "kundyztoleugazy@gmail.com";
         const LOCAL_STORAGE_KEY = "sor8_r2_results_v1";
-        const DB_COLLECTION = "sor_results_8_r2";
+        const GOOGLE_SHEETS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyU5GipOlmnha8A6g4Otz2N66gin7SXqrhKd6phRvLXPXHMzj6QhwSFgqAzN0eSxcstHg/exec";
 
         window.savedResultsList = [];
-        let dbApi = null;
 
         function loadLocalResults() {
             try {
@@ -634,49 +627,17 @@
             }
         }
 
-        function updateJournalStatusUI(text) {
-            const el = document.getElementById('journal-storage-status');
-            if (el) el.textContent = text;
-        }
-
         function updateSavedCountUI() {
             const badge = document.getElementById('saved-count-badge');
             if (badge) badge.textContent = window.savedResultsList.length;
         }
 
-        async function initResultsStorage() {
+        function initResultsStorage() {
             loadLocalResults();
             updateSavedCountUI();
-            updateJournalStatusUI(`Журнал сохраняется на этом устройстве • Учитель: ${TEACHER_LABEL}`);
-
-            if (!(typeof window.claude !== 'undefined' && typeof window.claude.use === 'function')) {
-                return;
-            }
-
-            try {
-                dbApi = await window.claude.use('db');
-            } catch (e) {
-                dbApi = null;
-            }
-
-            if (!dbApi) return;
-
-            try {
-                const resultsQuery = dbApi.collection(DB_COLLECTION).orderBy('timestampMs', 'desc').limit(500);
-                resultsQuery.onSnapshot((snap) => {
-                    const items = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
-                    mergeAndSortResults(items);
-                    updateJournalStatusUI(`Общий журнал активен (${window.savedResultsList.length} зап.) • Учитель: ${TEACHER_LABEL}`);
-                }, (err) => {
-                    console.warn("Ошибка подписки на общий журнал:", err);
-                    updateJournalStatusUI(`Журнал сохраняется только на этом устройстве • ${TEACHER_LABEL}`);
-                });
-            } catch (e) {
-                console.warn("Не удалось подключить общий журнал:", e);
-            }
         }
 
-        const resultsReadyPromise = initResultsStorage();
+        initResultsStorage();
 
         window.saveResultRecord = async function (record) {
             const attemptId = record.attemptId || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -684,61 +645,50 @@
 
             mergeAndSortResults([fullRecord]);
 
-            await resultsReadyPromise;
+            const syncText = document.getElementById('sync-status-text');
+            const syncDot = document.getElementById('sync-dot');
 
-            if (!dbApi) return;
+            if (syncText) {
+                syncText.textContent = "⏳ Отправка результата в таблицу учителя...";
+                syncText.className = "font-semibold text-amber-700";
+            }
 
             try {
-                await dbApi.collection(DB_COLLECTION).doc(attemptId).set(fullRecord);
-                updateJournalStatusUI(`Записано в общий журнал (${window.savedResultsList.length} зап.) • ${TEACHER_LABEL}`);
+                await fetch(GOOGLE_SHEETS_WEBAPP_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        studentName: fullRecord.studentName,
+                        studentClass: fullRecord.studentClass,
+                        variant: fullRecord.variantCode,
+                        score: `${fullRecord.score} / ${fullRecord.maxScore}`,
+                        percent: `${fullRecord.percentage}%`,
+                        violations: `${fullRecord.violations}/3`,
+                        timeSpent: fullRecord.timeSpent,
+                        dateFormatted: fullRecord.dateFormatted
+                    })
+                });
+
+                if (syncText) {
+                    syncText.textContent = "✓ Отправлено в таблицу учителя";
+                    syncText.className = "font-semibold text-emerald-700";
+                }
+                if (syncDot) {
+                    syncDot.classList.remove('animate-pulse');
+                }
             } catch (err) {
-                console.warn("Не удалось записать в общий журнал, результат остался только локально:", err);
-            }
-        };
-
-        // ---- Экспорт результата в Google-форму учителя ----
-        // Работает на любом устройстве и без входа в аккаунт Claude, т.к. это обычный переход по ссылке.
-        // Чтобы включить:
-        // 1) создайте Google-форму с текстовыми полями в том же порядке, что перечислены в entries ниже
-        //    (ФИО, Класс, Вариант, Балл, Максимум, Процент, Время, Нарушения, Дата).
-        // 2) В форме: "⋮" (три точки вверху) → "Получить предзаполненную ссылку" → заполните любыми
-        //    тестовыми значениями → "Получить ссылку" → "Копировать ссылку".
-        // 3) Вставьте скопированную ссылку в консоли браузера одной строкой, чтобы увидеть её целиком,
-        //    и найдите в ней: ID формы (идёт после /forms/d/e/ и до /viewform) и номера entry.XXXXXXXXX
-        //    для каждого поля — впишите их ниже вместо ВАШ_ID_ФОРМЫ и entry.000000001 и т.д.
-        // 4) Поставьте enabled: true.
-        const GOOGLE_FORM_CONFIG = {
-            enabled: false,
-            viewFormBaseUrl: "https://docs.google.com/forms/d/e/ВАШ_ID_ФОРМЫ/viewform",
-            entries: {
-                studentName: "entry.000000001",
-                studentClass: "entry.000000002",
-                variantCode: "entry.000000003",
-                score: "entry.000000004",
-                maxScore: "entry.000000005",
-                percentage: "entry.000000006",
-                timeSpent: "entry.000000007",
-                violations: "entry.000000008",
-                dateFormatted: "entry.000000009"
-            }
-        };
-
-        function buildGoogleFormUrl(record) {
-            if (!GOOGLE_FORM_CONFIG.enabled) return null;
-            const params = new URLSearchParams();
-            params.set('usp', 'pp_url');
-            for (const key in GOOGLE_FORM_CONFIG.entries) {
-                const entryId = GOOGLE_FORM_CONFIG.entries[key];
-                if (record[key] !== undefined && record[key] !== null) {
-                    params.set(entryId, record[key]);
+                console.warn("Ошибка отправки в Google Таблицу:", err);
+                if (syncText) {
+                    syncText.textContent = "⚠️ Сохранено локально (проверьте интернет или скопируйте отчёт)";
+                    syncText.className = "font-semibold text-rose-700";
+                }
+                if (syncDot) {
+                    syncDot.className = "w-2 h-2 rounded-full bg-rose-500";
                 }
             }
-            return `${GOOGLE_FORM_CONFIG.viewFormBaseUrl}?${params.toString()}`;
-        }
-
-        window.sendResultToTeacherForm = function () {
-            if (!window.__lastGoogleFormUrl) return;
-            window.open(window.__lastGoogleFormUrl, '_blank', 'noopener');
         };
     </script>
 
@@ -1396,341 +1346,4 @@
                 optionsContainer.innerHTML = `
                     <div class="space-y-3">
                         ${q.pairs.map((pair, pIdx) => `
-                            <div class="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                                <div class="md:col-span-5 font-mono font-bold text-sm text-slate-900 bg-white px-3 py-2 rounded-lg border border-slate-200">${pIdx + 1}. ${pair.left}</div>
-                                <div class="md:col-span-1 text-center text-slate-400 font-bold hidden md:block">→</div>
-                                <div class="md:col-span-6">
-                                    <select onchange="handleMatchingSelect(${index}, ${pIdx}, this.value)" class="w-full px-3 py-2.5 rounded-xl border ${curMatches[pIdx] ? 'border-brand-500 bg-brand-50/40 font-semibold text-slate-900' : 'border-slate-300 bg-white text-slate-600'} text-xs sm:text-sm outline-none focus:border-brand-600 cursor-pointer">
-                                        <option value="">— Выберите соответствие —</option>
-                                        ${q.rightPool.map(opt => `<option value="${opt.replace(/"/g, '&quot;')}" ${curMatches[pIdx] === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                                    </select>
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
-            }
-
-            document.getElementById('prev-btn').disabled = index === 0;
-            document.getElementById('next-btn-text').textContent = (index === questionsData.length - 1) ? "Завершить тест" : "Далее";
-            renderQuestionGrid();
-        }
-
-        function selectOption(optIdx) { userAnswers[currentIndex] = optIdx; renderQuestion(currentIndex); updateProgressUI(); }
-        function handleMatchingSelect(qIdx, pairIdx, val) { userAnswers[qIdx][pairIdx] = val; renderQuestion(qIdx); updateProgressUI(); }
-
-        function clearCurrentAnswer() {
-            const q = questionsData[currentIndex];
-            userAnswers[currentIndex] = q.type === 'matching' ? new Array(q.pairs.length).fill("") : null;
-            renderQuestion(currentIndex);
-            updateProgressUI();
-        }
-
-        function prevQuestion() { if (currentIndex > 0) renderQuestion(currentIndex - 1); }
-        function nextQuestion() {
-            if (currentIndex < questionsData.length - 1) renderQuestion(currentIndex + 1);
-            else openFinishModal();
-        }
-
-        function renderQuestionGrid() {
-            const grid = document.getElementById('question-grid');
-            grid.innerHTML = questionsData.map((q, idx) => {
-                const isCurrent = idx === currentIndex;
-                const status = getQuestionStatus(idx);
-                let btnClass = "h-8 rounded-lg font-mono text-xs font-bold border transition cursor-pointer ";
-                if (isCurrent) btnClass += "bg-brand-600 text-white border-brand-600 shadow-xs scale-105";
-                else if (status === 'complete') btnClass += "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100";
-                else if (status === 'partial') btnClass += "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100";
-                else btnClass += "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100";
-                return `<button onclick="renderQuestion(${idx})" class="${btnClass}">${q.id}</button>`;
-            }).join('');
-        }
-
-        function updateProgressUI() {
-            const answeredCount = questionsData.filter((_, idx) => getQuestionStatus(idx) === 'complete').length;
-            const total = questionsData.length;
-            const pct = Math.round((answeredCount / total) * 100);
-            document.getElementById('header-progress-text').textContent = `Готово: ${answeredCount} из ${total}`;
-            document.getElementById('sidebar-answered-count').textContent = `${answeredCount} / ${total}`;
-            document.getElementById('top-progress-bar').style.width = `${pct}%`;
-        }
-
-        function openFinishModal() {
-            const answeredCount = questionsData.filter((_, idx) => getQuestionStatus(idx) === 'complete').length;
-            const unanswered = questionsData.length - answeredCount;
-            const summaryText = document.getElementById('modal-summary-text');
-            summaryText.innerHTML = unanswered > 0
-                ? `Вы полностью выполнили <strong>${answeredCount} из ${questionsData.length}</strong> заданий. Не завершено: <strong class="text-amber-600">${unanswered}</strong>. Вы уверены, что хотите завершить работу?`
-                : `Вы выполнили <strong>все ${questionsData.length} заданий</strong>! Готовы отправить работу на проверку?`;
-            document.getElementById('finish-modal').classList.remove('hidden');
-        }
-
-        function closeFinishModal() { document.getElementById('finish-modal').classList.add('hidden'); }
-
-        let lastReportSummaryText = "";
-
-        function submitQuiz(reason = 'manual') {
-            isQuizActive = false;
-            submissionReason = reason;
-            clearInterval(timerInterval);
-            closeFinishModal();
-            closeDictionaryModal();
-            document.getElementById('anticheat-modal').classList.add('hidden');
-            exitFullscreenSafe();
-
-            const elapsedSeconds = TOTAL_TIME_SECONDS - Math.max(0, timeRemaining);
-            const mins = Math.floor(elapsedSeconds / 60);
-            const secs = elapsedSeconds % 60;
-            const timeFormatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-
-            const MAX_TOTAL_POINTS = 20;
-            let totalScore = 0;
-            const objectivesStats = {
-                "8.2.2.1": { title: "Математические функции (4 × 1 б.)", descriptor: "Использует функции СУММ, ABS, КОРЕНЬ, СТЕПЕНЬ, СУММЕСЛИ в электронных таблицах", earnedPts: 0, maxPts: 0, correctCount: 0, totalCount: 0 },
-                "8.2.2.2": { title: "Логические функции (4 × 1 б.)", descriptor: "Использует функции обработки логических операций ЕСЛИ(), И(), ИЛИ(), НЕ() в электронных таблицах", earnedPts: 0, maxPts: 0, correctCount: 0, totalCount: 0 },
-                "8.2.2.3": { title: "Статистические функции (4 × 1 б.)", descriptor: "Использует статистические функции СРЗНАЧ(), МАКС(), МИН() в электронных таблицах", earnedPts: 0, maxPts: 0, correctCount: 0, totalCount: 0 },
-                "8.3.3.1": { title: "ИИ и признаки данных (4 × 1 б.)", descriptor: "Объясняет, что модель ИИ использует признаки данных для построения предсказаний или классификации", earnedPts: 0, maxPts: 0, correctCount: 0, totalCount: 0 },
-                "8.3.2.1": { title: "Моделирование процессов (4 × 1 б.)", descriptor: "Применяет электронные таблицы для моделирования и анализа процессов, объясняет зависимость результата от качества и полноты данных", earnedPts: 0, maxPts: 0, correctCount: 0, totalCount: 0 }
-            };
-
-            questionsData.forEach((q, idx) => {
-                objectivesStats[q.objective].totalCount++;
-                objectivesStats[q.objective].maxPts += q.points;
-                const isCorrect = evaluateQuestionCorrectness(q, userAnswers[idx]);
-                if (isCorrect) {
-                    totalScore += q.points;
-                    objectivesStats[q.objective].earnedPts += q.points;
-                    objectivesStats[q.objective].correctCount++;
-                }
-            });
-
-            const percentage = Math.round((totalScore / MAX_TOTAL_POINTS) * 100);
-            const now = new Date();
-            const dateFormatted = now.toLocaleDateString('ru-RU') + ' ' + now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-            const attemptId = `${Date.now()}_${variantCode}_${Math.random().toString(36).slice(2, 7)}`;
-
-            const resultRecordForSave = {
-                attemptId, teacherEmail: TEACHER_EMAIL, studentName, studentClass, variantCode,
-                score: totalScore, maxScore: MAX_TOTAL_POINTS, percentage, timeSpent: timeFormatted, violations: violationCount,
-                obj1: objectivesStats["8.2.2.1"].earnedPts,
-                obj2: objectivesStats["8.2.2.2"].earnedPts,
-                obj3: objectivesStats["8.2.2.3"].earnedPts,
-                obj4: objectivesStats["8.3.3.1"].earnedPts,
-                obj5: objectivesStats["8.3.2.1"].earnedPts,
-                dateFormatted, timestampMs: Date.now()
-            };
-            if (typeof window.saveResultRecord === 'function') window.saveResultRecord(resultRecordForSave);
-
-            const formUrl = (typeof buildGoogleFormUrl === 'function') ? buildGoogleFormUrl(resultRecordForSave) : null;
-            const sendBtn = document.getElementById('send-to-teacher-form-btn');
-            if (formUrl) {
-                window.__lastGoogleFormUrl = formUrl;
-                if (sendBtn) sendBtn.classList.remove('hidden');
-                window.open(formUrl, '_blank', 'noopener');
-            } else if (sendBtn) {
-                sendBtn.classList.add('hidden');
-            }
-
-            document.getElementById('quiz-screen').classList.add('hidden');
-            document.getElementById('header-quiz-controls').classList.add('hidden');
-            document.getElementById('top-progress-container').classList.add('hidden');
-            document.getElementById('results-screen').classList.remove('hidden');
-
-            document.getElementById('res-student-name').textContent = `${studentName} • ${studentClass}`;
-            document.getElementById('res-variant-badge').textContent = variantCode;
-
-            let metaText = `Затраченное время: ${timeFormatted}`;
-            if (reason === 'timeout') metaText = `Время вышло (35:00) • Завершено автоматически`;
-            if (reason === 'anticheat') metaText = `ДОСРОЧНАЯ БЛОКИРОВКА (3 нарушения вкладок) • Время: ${timeFormatted}`;
-            document.getElementById('res-meta').textContent = metaText;
-            document.getElementById('res-score').textContent = formatPts(totalScore);
-
-            const pctBadge = document.getElementById('res-percent-badge');
-            pctBadge.textContent = `${percentage}%`;
-            pctBadge.className = "w-16 h-16 rounded-2xl text-white flex items-center justify-center font-extrabold text-xl shadow-lg " +
-                (percentage >= 85 ? "bg-emerald-500" : (percentage >= 60 ? "bg-amber-500" : "bg-rose-500"));
-
-            const proctorBanner = document.getElementById('res-proctor-banner');
-            const proctorIcon = document.getElementById('res-proctor-icon');
-            const proctorStatus = document.getElementById('res-proctor-status');
-            const proctorTimestamps = document.getElementById('res-proctor-timestamps');
-
-            if (violationCount === 0) {
-                proctorBanner.className = "px-6 py-3.5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm";
-                proctorIcon.textContent = "🛡️";
-                proctorStatus.className = "font-semibold text-emerald-900";
-                proctorStatus.textContent = "Нарушений режима тестирования не зафиксировано (0/3). Результат сохранён в журнал.";
-                proctorTimestamps.textContent = "Статус: Чисто";
-            } else {
-                proctorBanner.className = "px-6 py-3.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm";
-                proctorIcon.textContent = "⚠️";
-                proctorStatus.className = "font-bold text-rose-900";
-                proctorStatus.textContent = `Зафиксировано нарушений (выход из вкладки/экрана): ${violationCount} из 3`;
-                proctorTimestamps.textContent = violationLogs.join(" | ");
-            }
-
-            lastReportSummaryText = [
-                `СОР№2 Информатика 8 класс РК (2 четверть, Раздел 2)`,
-                `Учитель: ${TEACHER_EMAIL}`,
-                `Ученик: ${studentName} (${studentClass})`,
-                `Вариант: ${variantCode}`,
-                `Результат: ${formatPts(totalScore)} / 20 баллов (${percentage}%)`,
-                `Время: ${timeFormatted}`,
-                `Нарушения (выход со страницы): ${violationCount}/3 ${violationLogs.length ? '[' + violationLogs.join('; ') + ']' : ''}`,
-                `Баллы по целям ГОСО РК:`,
-                `• 8.2.2.1 (Математические функции): ${formatPts(objectivesStats["8.2.2.1"].earnedPts)} / 4 б.`,
-                `• 8.2.2.2 (Логические функции): ${formatPts(objectivesStats["8.2.2.2"].earnedPts)} / 4 б.`,
-                `• 8.2.2.3 (Статистические функции): ${formatPts(objectivesStats["8.2.2.3"].earnedPts)} / 4 б.`,
-                `• 8.3.3.1 (ИИ и признаки данных): ${formatPts(objectivesStats["8.3.3.1"].earnedPts)} / 4 б.`,
-                `• 8.3.2.1 (Моделирование процессов): ${formatPts(objectivesStats["8.3.2.1"].earnedPts)} / 4 б.`
-            ].join("\n");
-
-            const breakdownContainer = document.getElementById('objectives-breakdown');
-            breakdownContainer.innerHTML = Object.entries(objectivesStats).map(([code, stat]) => {
-                const objPct = Math.round((stat.earnedPts / stat.maxPts) * 100);
-                const barColor = objPct >= 80 ? 'bg-emerald-500' : (objPct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
-                return `
-                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${code}</span>
-                            <span class="text-sm font-bold text-slate-900">${formatPts(stat.earnedPts)} / ${formatPts(stat.maxPts)} б. (${objPct}%)</span>
-                        </div>
-                        <div class="text-xs font-bold text-slate-800">${stat.title}</div>
-                        <div class="text-[11px] text-slate-500 leading-snug">Дескриптор: ${stat.descriptor}</div>
-                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                            <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${objPct}%"></div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            const totalWrongQuestions = Object.values(objectivesStats).reduce((acc, s) => acc + (s.totalCount - s.correctCount), 0);
-            document.getElementById('wrong-count').textContent = totalWrongQuestions;
-            renderReviewList('all');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function copyTeacherReport() {
-            const tempTextarea = document.createElement('textarea');
-            tempTextarea.value = lastReportSummaryText;
-            document.body.appendChild(tempTextarea);
-            tempTextarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempTextarea);
-            const label = document.getElementById('copy-report-text');
-            const original = label.textContent;
-            label.textContent = "Скопировано!";
-            setTimeout(() => { label.textContent = original; }, 2500);
-        }
-
-        function filterReview(mode) {
-            const btnAll = document.getElementById('filter-all');
-            const btnWrong = document.getElementById('filter-wrong');
-            if (mode === 'all') {
-                btnAll.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer";
-                btnWrong.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
-            } else {
-                btnWrong.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white cursor-pointer";
-                btnAll.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
-            }
-            renderReviewList(mode);
-        }
-
-        function renderReviewList(mode) {
-            const container = document.getElementById('review-list');
-            const letters = ['A', 'B', 'C', 'D'];
-            const filtered = questionsData
-                .map((q, idx) => ({ q, idx, userAns: userAnswers[idx], isCorrect: evaluateQuestionCorrectness(q, userAnswers[idx]) }))
-                .filter(item => mode === 'all' || !item.isCorrect);
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
-                        <div class="text-3xl mb-2">🎉</div>
-                        <h4 class="font-bold text-slate-900">Ошибок нет!</h4>
-                        <p class="text-sm text-slate-500 mt-1">Все 20 заданий выполнены абсолютно верно (20 / 20 баллов).</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = filtered.map(({ q, userAns, isCorrect }) => {
-                const borderClass = isCorrect ? "border-emerald-200" : "border-rose-200";
-                const statusBadge = isCorrect
-                    ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">✓ Верно (${formatPts(q.points)} б.)</span>`
-                    : `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold">✕ Ошибка (0 / ${formatPts(q.points)} б.)</span>`;
-
-                let comparisonBlock = '';
-                if (q.type === 'mcq') {
-                    const userAnsText = userAns !== null ? `${letters[userAns]}) ${q.options[userAns]}` : "Нет ответа";
-                    const correctAnsText = `${letters[q.correct]}) ${q.options[q.correct]}`;
-                    comparisonBlock = `
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm">
-                            <div class="p-3 rounded-xl ${isCorrect ? 'bg-emerald-50 border border-emerald-200' : 'bg-rose-50 border border-rose-200'}">
-                                <div class="text-xs font-semibold ${isCorrect ? 'text-emerald-700' : 'text-rose-700'} mb-0.5">Ваш ответ:</div>
-                                <div class="font-medium text-slate-900">${userAnsText}</div>
-                            </div>
-                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                                <div class="text-xs font-semibold text-slate-500 mb-0.5">Правильный ответ:</div>
-                                <div class="font-bold text-emerald-700">${correctAnsText}</div>
-                            </div>
-                        </div>
-                    `;
-                } else if (q.type === 'matching') {
-                    comparisonBlock = `
-                        <div class="space-y-2 pt-2 text-xs sm:text-sm">
-                            ${q.pairs.map((p, i) => {
-                                const uChoice = userAns[i] || "Не выбрано";
-                                const rowOk = uChoice === p.right;
-                                return `
-                                    <div class="p-2.5 rounded-xl border ${rowOk ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                                        <span class="font-mono font-bold text-slate-900">${p.left}</span>
-                                        <div class="text-right">
-                                            <span class="${rowOk ? 'text-emerald-800 font-semibold' : 'text-rose-800 line-through'}">${uChoice}</span>
-                                            ${!rowOk ? `<span class="block text-emerald-700 font-bold">→ ${p.right}</span>` : ''}
-                                        </div>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    `;
-                }
-
-                return `
-                    <div class="bg-white rounded-2xl shadow-xs border ${borderClass} p-5 sm:p-6 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-slate-900 text-sm">Задание №${q.id}</span>
-                                <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">${q.objective}</span>
-                            </div>
-                            ${statusBadge}
-                        </div>
-                        <div class="text-sm text-slate-800">${q.text}</div>
-                        ${q.formula ? `<div class="math-expr text-sm">${q.formula}</div>` : ''}
-                        ${q.table ? q.table : ''}
-                        ${comparisonBlock}
-                        <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100 text-xs sm:text-sm text-slate-700">
-                            <strong class="text-blue-900">Пояснение:</strong> ${q.explanation}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function restartQuiz() {
-            isQuizActive = false;
-            timeRemaining = TOTAL_TIME_SECONDS;
-            currentIndex = 0;
-            violationCount = 0;
-            violationLogs = [];
-
-            const badgeEl = document.getElementById('timer-badge');
-            badgeEl.className = "flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 text-sm sm:text-base";
-
-            document.getElementById('header-variant-badge').classList.add('hidden');
-            document.getElementById('results-screen').classList.add('hidden');
-            document.getElementById('start-screen').classList.remove('hidden');
-        }
-    </script>
-</body>
-</html>
+                            <div class="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1
